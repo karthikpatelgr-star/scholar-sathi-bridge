@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Scheme catalog lives in src/lib/schemes.ts and is the single corpus for matching and cited AI answers; why: answers must cite official sources only.
+- Eligibility logic is pure code in src/lib/eligibility.ts with tests in src/test/eligibility.test.ts; why: eligibility must be deterministic, not AI-guessed.
+- AI calls go through runModel in src/lib/ai.server.ts (openai/gpt-6-astra, streamed); why: one place for gateway error handling.
+- Student profile, reminders and document checklist are stored in the browser (src/lib/store.tsx); why: no accounts yet—move to Lovable Cloud when sign-in is added.
+- Voice uses the browser's built-in speech recognition and synthesis (src/lib/voice.ts); why: free, supports en-IN, hi-IN, kn-IN.
