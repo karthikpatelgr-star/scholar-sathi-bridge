@@ -149,14 +149,16 @@ function SchemePage() {
 
         <aside className="space-y-6 lg:sticky lg:top-20 lg:self-start">
           <div className="rounded-2xl bg-ink p-5 text-primary-foreground">
-            <p className="text-xs uppercase tracking-wider opacity-70">Indicative deadline</p>
-            <p className="mt-1 font-display text-3xl font-bold">{new Date(s.deadline).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
-            <p className="text-sm text-saffron">{days > 0 ? `${days} ${t(lang, "daysLeft")}` : "Closed"}</p>
+            <p className="text-xs uppercase tracking-wider opacity-70">Last date 2026-27</p>
+            <p className="mt-1 font-display text-3xl font-bold">{s.deadline ? new Date(s.deadline).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "See portal"}</p>
+            <p className="text-sm text-saffron">{days === null ? "" : days > 0 ? `${days} ${t(lang, "daysLeft")}` : "Closed for 2026-27"}</p>
+            <p className="mt-2 text-xs opacity-80">{s.deadlineNote}</p>
+            <a href={s.applyUrl} target="_blank" rel="noreferrer" className="mt-4 flex items-center justify-center gap-2 rounded-full bg-primary-foreground px-4 py-2.5 text-sm font-semibold text-ink">Apply on official portal <ExternalLink className="size-4" /></a>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={() => toggleSaved(s.id)} className="inline-flex items-center gap-1.5 rounded-full bg-saffron px-3 py-1.5 text-sm font-semibold text-saffron-foreground">
                 {saved.includes(s.id) ? <BellRing className="size-4" /> : <Bell className="size-4" />} {saved.includes(s.id) ? t(lang, "reminding") : t(lang, "remind")}
               </button>
-              <button type="button" onClick={() => downloadIcs([s])} className="rounded-full border border-primary-foreground/30 px-3 py-1.5 text-sm">Add to calendar</button>
+              <button type="button" disabled={!s.deadline} onClick={() => downloadIcs([s])} className="rounded-full border border-primary-foreground/30 px-3 py-1.5 text-sm">Add to calendar</button>
             </div>
           </div>
 

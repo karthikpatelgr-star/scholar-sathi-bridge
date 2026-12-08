@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AssistantRouteImport } from './routes/assistant'
 import { Route as DeadlinesRouteImport } from './routes/deadlines'
+import { Route as HelpRouteImport } from './routes/help'
+import { Route as SearchRouteImport } from './routes/search'
 import { Route as SchemeIdRouteImport } from './routes/scheme.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +31,16 @@ const DeadlinesRoute = DeadlinesRouteImport.update({
   path: '/deadlines',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SchemeIdRoute = SchemeIdRouteImport.update({
   id: '/scheme/$id',
   path: '/scheme/$id',
@@ -39,12 +51,16 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/assistant': typeof AssistantRoute
   '/deadlines': typeof DeadlinesRoute
+  '/help': typeof HelpRoute
+  '/search': typeof SearchRoute
   '/scheme/$id': typeof SchemeIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/assistant': typeof AssistantRoute
   '/deadlines': typeof DeadlinesRoute
+  '/help': typeof HelpRoute
+  '/search': typeof SearchRoute
   '/scheme/$id': typeof SchemeIdRoute
 }
 export interface FileRoutesById {
@@ -52,20 +68,32 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/assistant': typeof AssistantRoute
   '/deadlines': typeof DeadlinesRoute
+  '/help': typeof HelpRoute
+  '/search': typeof SearchRoute
   '/scheme/$id': typeof SchemeIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/assistant' | '/deadlines' | '/scheme/$id'
+  fullPaths:
+    '/' | '/assistant' | '/deadlines' | '/help' | '/search' | '/scheme/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/assistant' | '/deadlines' | '/scheme/$id'
-  id: '__root__' | '/' | '/assistant' | '/deadlines' | '/scheme/$id'
+  to: '/' | '/assistant' | '/deadlines' | '/help' | '/search' | '/scheme/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/assistant'
+    | '/deadlines'
+    | '/help'
+    | '/search'
+    | '/scheme/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AssistantRoute: typeof AssistantRoute
   DeadlinesRoute: typeof DeadlinesRoute
+  HelpRoute: typeof HelpRoute
+  SearchRoute: typeof SearchRoute
   SchemeIdRoute: typeof SchemeIdRoute
 }
 
@@ -92,6 +120,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DeadlinesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/scheme/$id': {
       id: '/scheme/$id'
       path: '/scheme/$id'
@@ -106,6 +148,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AssistantRoute: AssistantRoute,
   DeadlinesRoute: DeadlinesRoute,
+  HelpRoute: HelpRoute,
+  SearchRoute: SearchRoute,
   SchemeIdRoute: SchemeIdRoute,
 }
 export const routeTree = rootRouteImport

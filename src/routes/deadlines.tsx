@@ -22,7 +22,7 @@ export const Route = createFileRoute("/deadlines")({
 
 function Deadlines() {
   const { lang, saved, toggleSaved, docs, ready } = useApp();
-  const list = SCHEMES.filter((s) => saved.includes(s.id)).sort((a, b) => a.deadline.localeCompare(b.deadline));
+  const list = SCHEMES.filter((s) => saved.includes(s.id)).sort((a, b) => (a.deadline ?? "9999").localeCompare(b.deadline ?? "9999"));
   return (
     <main className="mx-auto max-w-3xl px-4 py-10">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -45,14 +45,14 @@ function Deadlines() {
           const ready = Math.round(((docs[s.id]?.length ?? 0) / s.documents.length) * 100);
           return (
             <li key={s.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 rounded-2xl border border-border bg-card p-4">
-              <div className={`grid size-14 place-items-center rounded-xl text-center ${d < 30 ? "bg-destructive/10 text-destructive" : "bg-accent text-accent-foreground"}`}>
-                <div><p className="font-display text-xl font-bold leading-none">{Math.max(d, 0)}</p><p className="text-[10px]">days</p></div>
+              <div className={`grid size-14 place-items-center rounded-xl text-center ${d !== null && d < 30 ? "bg-destructive/10 text-destructive" : "bg-accent text-accent-foreground"}`}>
+                <div><p className="font-display text-xl font-bold leading-none">{d === null ? "—" : Math.max(d, 0)}</p><p className="text-[10px]">days</p></div>
               </div>
               <div className="min-w-0">
                 <Link to="/scheme/$id" params={{ id: s.id }} className="block truncate font-semibold text-ink hover:underline">{s.name}</Link>
-                <p className="text-xs text-muted-foreground">{new Date(s.deadline).toLocaleDateString("en-IN", { dateStyle: "medium" })} · documents {ready}% ready</p>
+                <p className="text-xs text-muted-foreground">{s.deadline ? new Date(s.deadline).toLocaleDateString("en-IN", { dateStyle: "medium" }) : "Rolling / see portal"} · documents {ready}% ready</p>
               </div>
-              <button type="button" onClick={() => toggleSaved(s.id)} className="text-xs text-muted-foreground underline">Remove</button>
+              <div className="flex flex-col items-end gap-1"><a href={s.applyUrl} target="_blank" rel="noreferrer" className="rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">Apply</a><button type="button" onClick={() => toggleSaved(s.id)} className="text-xs text-muted-foreground underline">Remove</button></div>
             </li>
           );
         })}

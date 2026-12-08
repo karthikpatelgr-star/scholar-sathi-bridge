@@ -46,6 +46,6 @@ export function retrieve(query: string, k = 4): Scheme[] {
 
 export function sourceBlock(list: Scheme[]): string {
   return list
-    .map((s, i) => `[${i + 1}] ${s.name} — ${s.provider}\nBenefit: ${s.benefit}\nSummary: ${s.summary}\nEligibility: ${s.eligibility.join("; ")}\nDocuments: ${s.documents.join("; ")}\nIndicative deadline: ${s.deadline}\nOfficial source: ${s.sourceName} (${s.sourceUrl})`)
+    .map((s, i) => `[${i + 1}] ${s.name} — ${s.provider}\nBenefit: ${s.benefit}\nSummary: ${s.summary}\nEligibility: ${s.eligibility.join("; ")}\nDocuments: ${s.documents.join("; ")}\nLast date 2026-27: ${s.deadline ?? "see portal"} (${s.deadlineNote})\nApply at: ${s.applyUrl}\nOfficial source: ${s.sourceName} (${s.sourceUrl})`)
     .join("\n\n");
 }

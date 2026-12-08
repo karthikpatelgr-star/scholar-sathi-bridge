@@ -134,7 +134,8 @@ function RootComponent() {
         <SiteHeader />
         <Outlet />
         <footer className="border-t border-border py-8 text-center text-xs text-muted-foreground">
-          SchemeBridge AI · Information from official government portals. Always confirm details and deadlines on the official site before applying.
+          SchemeBridge AI · Developed by Raising Stars · <a href="mailto:raisingstars1@gmail.com" className="underline">raisingstars1@gmail.com</a>
+          <br />Dates and links from official government portals. Portals can extend dates — check before the last day.
         </footer>
         <Toaster />
       </AppStateProvider>

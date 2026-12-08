@@ -40,7 +40,8 @@ export function matchSchemes(p: Profile, schemes: Scheme[]): MatchResult[] {
     .sort((a, b) => Number(b.eligible) - Number(a.eligible) || b.score - a.score);
 }
 
-export function daysUntil(iso: string, now: Date = new Date()): number {
+export function daysUntil(iso: string | null, now: Date = new Date()): number | null {
+  if (!iso) return null;
   const d = new Date(iso + "T23:59:59");
   return Math.ceil((d.getTime() - now.getTime()) / 86400000);
 }
