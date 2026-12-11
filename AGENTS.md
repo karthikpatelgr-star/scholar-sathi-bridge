@@ -35,3 +35,5 @@ use the editor.
 - AI calls go through runModel in src/lib/ai.server.ts (openai/gpt-6-astra, streamed); why: one place for gateway error handling.
 - Student profile, reminders and document checklist are stored in the browser (src/lib/store.tsx); why: no accounts yet—move to Lovable Cloud when sign-in is added.
 - Voice uses the browser's built-in speech recognition and synthesis (src/lib/voice.ts); why: free, supports en-IN, hi-IN, kn-IN.
+- Both assistant interfaces share validated scholarship-only answering through src/lib/ai-chat.ts and answerAssistant; why: full conversation context and official citations must remain consistent.
+- Host the plain HTML/CSS/JavaScript interface in public/coded and use only the same-origin /api/public/assistant handler with no client credentials; why: downloads cannot safely contain an AI key or call a cross-origin billing proxy.

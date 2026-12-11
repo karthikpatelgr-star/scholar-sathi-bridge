@@ -15,6 +15,7 @@ import { Route as DeadlinesRouteImport } from './routes/deadlines'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SchemeIdRouteImport } from './routes/scheme.$id'
+import { Route as ApiPublicAssistantRouteImport } from './routes/api/public/assistant'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +47,11 @@ const SchemeIdRoute = SchemeIdRouteImport.update({
   path: '/scheme/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAssistantRoute = ApiPublicAssistantRouteImport.update({
+  id: '/api/public/assistant',
+  path: '/api/public/assistant',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -54,6 +60,7 @@ export interface FileRoutesByFullPath {
   '/help': typeof HelpRoute
   '/search': typeof SearchRoute
   '/scheme/$id': typeof SchemeIdRoute
+  '/api/public/assistant': typeof ApiPublicAssistantRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -62,6 +69,7 @@ export interface FileRoutesByTo {
   '/help': typeof HelpRoute
   '/search': typeof SearchRoute
   '/scheme/$id': typeof SchemeIdRoute
+  '/api/public/assistant': typeof ApiPublicAssistantRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -71,13 +79,27 @@ export interface FileRoutesById {
   '/help': typeof HelpRoute
   '/search': typeof SearchRoute
   '/scheme/$id': typeof SchemeIdRoute
+  '/api/public/assistant': typeof ApiPublicAssistantRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/assistant' | '/deadlines' | '/help' | '/search' | '/scheme/$id'
+    | '/'
+    | '/assistant'
+    | '/deadlines'
+    | '/help'
+    | '/search'
+    | '/scheme/$id'
+    | '/api/public/assistant'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/assistant' | '/deadlines' | '/help' | '/search' | '/scheme/$id'
+  to:
+    | '/'
+    | '/assistant'
+    | '/deadlines'
+    | '/help'
+    | '/search'
+    | '/scheme/$id'
+    | '/api/public/assistant'
   id:
     | '__root__'
     | '/'
@@ -86,6 +108,7 @@ export interface FileRouteTypes {
     | '/help'
     | '/search'
     | '/scheme/$id'
+    | '/api/public/assistant'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -95,6 +118,7 @@ export interface RootRouteChildren {
   HelpRoute: typeof HelpRoute
   SearchRoute: typeof SearchRoute
   SchemeIdRoute: typeof SchemeIdRoute
+  ApiPublicAssistantRoute: typeof ApiPublicAssistantRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -141,6 +165,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SchemeIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/assistant': {
+      id: '/api/public/assistant'
+      path: '/api/public/assistant'
+      fullPath: '/api/public/assistant'
+      preLoaderRoute: typeof ApiPublicAssistantRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -151,6 +182,7 @@ const rootRouteChildren: RootRouteChildren = {
   HelpRoute: HelpRoute,
   SearchRoute: SearchRoute,
   SchemeIdRoute: SchemeIdRoute,
+  ApiPublicAssistantRoute: ApiPublicAssistantRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

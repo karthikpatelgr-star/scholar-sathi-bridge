@@ -1,34 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { runModel, retrieve, sourceBlock } from "./ai.server";
+import { runModel, sourceBlock, answerAssistant } from "./ai.server";
 import { getScheme } from "./schemes";
+import { assistantInputSchema } from "./ai-chat";
 
 const LANG = { en: "English", hi: "Hindi (Devanagari script)", kn: "Kannada (Kannada script)" } as const;
 const langSchema = z.enum(["en", "hi", "kn"]);
 
 export const askAssistant = createServerFn({ method: "POST" })
-  .inputValidator((d) =>
-    z.object({
-      question: z.string().min(1).max(2000),
-      lang: langSchema,
-      profile: z.string().max(1500).optional(),
-      history: z.array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(4000) })).max(10),
-    }).parse(d),
-  )
-  .handler(async ({ data }) => {
-    const sources = retrieve(data.question + " " + (data.profile ?? ""));
-    const instructions = `You are SchemeBridge, a friendly assistant helping Indian students find and apply for government scholarships and subsidies.
-Answer ONLY from the numbered official sources below. Cite sources inline like [1], [2]. If the sources don't cover the question, say so and suggest checking scholarships.gov.in.
-Keep answers short (under 150 words), simple, and practical. Plain text only: no markdown, no asterisks; use "- " for lists. Reply in ${LANG[data.lang]}. When you mention a deadline, give the apply link and note that portals sometimes extend dates.
-
-SOURCES:
-${sourceBlock(sources)}`;
-    const convo = data.history.map((h) => `${h.role === "user" ? "Student" : "Assistant"}: ${h.text}`).join("\n");
-    const text = await runModel(instructions, [
-      { type: "input_text", text: `${data.profile ? `Student profile: ${data.profile}\n` : ""}${convo ? `Conversation so far:\n${convo}\n` : ""}Student: ${data.question}` },
-    ]);
-    return { answer: text, sources: sources.map((s, i) => ({ n: i + 1, id: s.id, name: s.name, url: s.sourceUrl, sourceName: s.sourceName })) };
-  });
+  .inputValidator((d) => assistantInputSchema.parse(d))
+  .handler(async ({ data }) => answerAssistant(data));
 
 const planSchema = {
   type: "object",
