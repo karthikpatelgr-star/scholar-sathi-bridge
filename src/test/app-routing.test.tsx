@@ -14,4 +14,14 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it("exposes the student sign-in page", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    expect(router.matchRoutes("/auth").at(-1)?.routeId).toBe("/auth");
+  });
+
+  it("exposes the public password-reset page", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    expect(router.matchRoutes("/reset-password").at(-1)?.routeId).toBe("/reset-password");
+  });
 });

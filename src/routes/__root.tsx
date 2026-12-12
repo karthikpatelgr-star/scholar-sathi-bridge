@@ -8,11 +8,14 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import type { User } from "@supabase/supabase-js";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppStateProvider } from "../lib/store";
+import { AuthProvider } from "../lib/auth";
+import { supabase } from "../integrations/supabase/client";
 import { SiteHeader } from "../components/SiteHeader";
 import { Toaster } from "../components/ui/sonner";
 
@@ -125,19 +128,51 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+  const [auth, setAuth] = useState<{ user: User | null; ready: boolean }>({ user: null, ready: false });
+
+  useEffect(() => {
+    let active = true;
+    const initialize = async () => {
+      const [{ data: userData }] = await Promise.all([supabase.auth.getUser()]);
+      if (active) setAuth({ user: userData.user, ready: true });
+    };
+    void initialize();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      setAuth({ user: session?.user ?? null, ready: true });
+      void router.invalidate();
+      if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [queryClient, router]);
+
+  const signOut = async () => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+    await router.navigate({ to: "/auth", replace: true });
+  };
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <AppStateProvider>
-        <SiteHeader />
-        <Outlet />
-        <footer className="border-t border-border py-8 text-center text-xs text-muted-foreground">
-          SchemeBridge AI · Developed by Raising Stars · <a href="mailto:raisingstars1@gmail.com" className="underline">raisingstars1@gmail.com</a>
-          <br />Dates and links from official government portals. Portals can extend dates — check before the last day.
-        </footer>
-        <Toaster />
-      </AppStateProvider>
+      <AuthProvider value={{ ...auth, signOut }}>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <AppStateProvider>
+          <SiteHeader />
+          <Outlet />
+          <footer className="border-t border-border py-8 text-center text-xs text-muted-foreground">
+            SchemeBridge AI · Developed by Raising Stars · <a href="mailto:raisingstars1@gmail.com" className="underline">raisingstars1@gmail.com</a>
+            <br />Dates and links from official government portals. Portals can extend dates — check before the last day.
+          </footer>
+          <Toaster />
+        </AppStateProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

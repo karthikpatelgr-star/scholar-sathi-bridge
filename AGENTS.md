@@ -33,7 +33,7 @@ use the editor.
 - Scheme catalog lives in src/lib/schemes.ts and is the single corpus for matching and cited AI answers; why: answers must cite official sources only.
 - Eligibility logic is pure code in src/lib/eligibility.ts with tests in src/test/eligibility.test.ts; why: eligibility must be deterministic, not AI-guessed.
 - AI calls go through runModel in src/lib/ai.server.ts (openai/gpt-6-astra, streamed); why: one place for gateway error handling.
-- Student profile, reminders and document checklist are stored in the browser (src/lib/store.tsx); why: no accounts yet—move to Lovable Cloud when sign-in is added.
+- Student profile, reminders and document checklist use browser storage for guests and account-scoped Lovable Cloud tables for signed-in students, synchronized in src/lib/store.tsx; why: preserve progress across devices without requiring sign-in.
 - Voice uses the browser's built-in speech recognition and synthesis (src/lib/voice.ts); why: free, supports en-IN, hi-IN, kn-IN.
 - Both assistant interfaces share validated scholarship-only answering through src/lib/ai-chat.ts and answerAssistant; why: full conversation context and official citations must remain consistent.
 - Host the plain HTML/CSS/JavaScript interface in public/coded and use only the same-origin /api/public/assistant handler with no client credentials; why: downloads cannot safely contain an AI key or call a cross-origin billing proxy.

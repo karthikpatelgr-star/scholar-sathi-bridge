@@ -14,7 +14,102 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      profiles: {
+        Row: {
+          age: number
+          annual_income: number
+          category: string
+          created_at: string
+          disability: boolean
+          gender: string
+          id: string
+          level: string
+          marks_percent: number
+          minority: boolean
+          name: string
+          state: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          age?: number
+          annual_income?: number
+          category?: string
+          created_at?: string
+          disability?: boolean
+          gender?: string
+          id: string
+          level?: string
+          marks_percent?: number
+          minority?: boolean
+          name?: string
+          state?: string
+          updated_at?: string
+        }
+        Update: {
+          age?: number
+          annual_income?: number
+          category?: string
+          created_at?: string
+          disability?: boolean
+          gender?: string
+          id?: string
+          level?: string
+          marks_percent?: number
+          minority?: boolean
+          name?: string
+          state?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      saved_schemes: {
+        Row: {
+          created_at: string
+          id: string
+          scheme_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          scheme_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          scheme_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      scheme_documents: {
+        Row: {
+          created_at: string
+          document_name: string
+          id: string
+          scheme_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          document_name: string
+          id?: string
+          scheme_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          document_name?: string
+          id?: string
+          scheme_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
