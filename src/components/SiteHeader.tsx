@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { useApp, type Lang } from "@/lib/store";
 import { t } from "@/lib/i18n";
 
-export const CONTACT_EMAIL = "raisingstars1@gmail.com";
+export const CONTACT_EMAIL = "raisingstars1235@gmail.com";
 
 const LANGS: { id: Lang; label: string }[] = [
   { id: "en", label: "EN" },

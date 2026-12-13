@@ -218,7 +218,7 @@ const LEVELS = [
 ];
 const CATEGORIES = ["General", "SC", "ST", "OBC", "EWS", "Minority"];
 const EMPTY_PROFILE = { name: "", age: 18, gender: "female", state: "Karnataka", category: "General", annualIncome: 200000, level: "undergraduate", marksPercent: 75, disability: false, minority: false };
-const CONTACT_EMAIL = "raisingstars1@gmail.com";
+const CONTACT_EMAIL = "raisingstars1235@gmail.com";
 
 const DICT = {
   navReminders: { en: "My deadlines", hi: "मेरी समय-सीमा", kn: "ನನ್ನ ಗಡುವುಗಳು" },
