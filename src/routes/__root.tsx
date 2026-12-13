@@ -134,8 +134,8 @@ function RootComponent() {
   useEffect(() => {
     let active = true;
     const initialize = async () => {
-      const [{ data: userData }] = await Promise.all([supabase.auth.getUser()]);
-      if (active) setAuth({ user: userData.user, ready: true });
+      const { data } = await supabase.auth.getUser();
+      if (active) setAuth({ user: data.user, ready: true });
     };
     void initialize();
 

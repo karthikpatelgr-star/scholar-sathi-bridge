@@ -93,7 +93,7 @@ export function SiteHeader() {
                 </button>
               ))}
             </div>
-            <Link to="/auth" aria-label={user ? "Your student account" : "Sign in"} className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-border bg-card px-2.5 text-xs font-semibold text-ink hover:bg-muted">
+            <Link to="/auth" aria-label={user ? "Your student account" : "Sign in"} className="hidden h-9 shrink-0 items-center gap-2 rounded-full border sm:flex border-border bg-card px-2.5 text-xs font-semibold text-ink hover:bg-muted">
               {user ? <CircleUserRound className="size-4" /> : <LogIn className="size-4" />}
               <span className="hidden md:inline">{user ? "My account" : "Sign in"}</span>
             </Link>

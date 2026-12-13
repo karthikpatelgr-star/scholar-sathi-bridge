@@ -124,7 +124,12 @@ function AuthPage() {
       setOtp("");
       setNotice(`We sent a 6-digit code to ${normalized}.`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The SMS code could not be sent.");
+      const message = cause instanceof Error ? cause.message : "";
+      setError(
+        /unsupported phone provider|phone (signups|logins) are disabled/i.test(message)
+          ? "Mobile sign-in is not switched on yet. Please use Google or your email for now."
+          : message || "The SMS code could not be sent.",
+      );
     } finally {
       setBusy(null);
     }
@@ -191,7 +196,7 @@ function AuthPage() {
           <div className="mt-6"><GoogleSignInButton onClick={googleSignIn} disabled={busy !== null} /></div>
           <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
 
-          <Tabs defaultValue="email" onValueChange={() => { setError(""); setNotice(""); }}>
+          <Tabs defaultValue="email" onValueChange={() => changeMode("sign-in")}>
             <TabsList className="grid h-11 w-full grid-cols-2 rounded-full">
               <TabsTrigger value="email" className="rounded-full"><Mail className="mr-1.5 size-4" />Email</TabsTrigger>
               <TabsTrigger value="mobile" className="rounded-full"><Smartphone className="mr-1.5 size-4" />Mobile</TabsTrigger>

@@ -4,6 +4,7 @@ import { FileCheck2, Mic, CalendarClock, Sparkles } from "lucide-react";
 import { SCHEMES, STATES, type Profile, type Category, type Level } from "@/lib/schemes";
 import { matchSchemes } from "@/lib/eligibility";
 import { useApp } from "@/lib/store";
+import { useAuth } from "@/lib/auth";
 import { t } from "@/lib/i18n";
 import { SchemeCard } from "@/components/SchemeCard";
 
@@ -32,6 +33,7 @@ const field = "w-full rounded-lg border border-input bg-background px-3 py-2 tex
 
 function Index() {
   const { lang, profile, setProfile, ready } = useApp();
+  const { user } = useAuth();
   const [draft, setDraft] = useState<Profile | null>(null);
   const form = draft ?? profile ?? empty;
   const set = <K extends keyof Profile>(k: K, v: Profile[K]) => setDraft({ ...form, [k]: v });
@@ -110,7 +112,9 @@ function Index() {
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.minority} onChange={(e) => set("minority", e.target.checked)} className="size-4 accent-primary" /> Minority community</label>
             </div>
             <button type="submit" className="mt-6 w-full rounded-full bg-saffron px-5 py-3 font-semibold text-saffron-foreground hover:brightness-95">{t(lang, "check")}</button>
-            <p className="mt-3 text-center text-xs text-muted-foreground">Saved only on this device.</p>
+            <p className="mt-3 text-center text-xs text-muted-foreground">
+              {user ? "Saved to your student account." : <>Saved only on this device. <Link to="/auth" className="text-primary underline">Sign in</Link> to keep it in your account.</>}
+            </p>
           </form>
         </div>
       </section>
