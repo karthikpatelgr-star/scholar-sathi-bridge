@@ -272,6 +272,24 @@ function loadState() {
   } catch (_) { return initial; }
 }
 let state = loadState();
+
+// Student accounts. The address and publishable key below are safe to ship in a web page;
+// each student's saved data is protected by the account rules in the backend.
+const BACKEND_URL = "https://c--1ef173f9-49fa-4908-bd62-bf40b9f25e77-prod.lovable.cloud";
+const BACKEND_KEY = "sb_publishable_wyWlUGKCFcvsS0TydsxhWQ_rUnt_8Sx";
+const HOSTED_URL = "https://scholar-sathi-bridge.lovable.app/coded/index.html";
+function backendFetch(input, init = {}) {
+  const headers = new Headers(input instanceof Request ? input.headers : undefined);
+  if (init.headers) new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+  if (headers.get("Authorization") === `Bearer ${BACKEND_KEY}`) headers.delete("Authorization");
+  headers.set("apikey", BACKEND_KEY);
+  return fetch(input, { ...init, headers });
+}
+const backend = window.supabase && typeof window.supabase.createClient === "function"
+  ? window.supabase.createClient(BACKEND_URL, BACKEND_KEY, { global: { fetch: backendFetch }, auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
+  : null;
+const auth = { user: null, ready: !backend, mode: "sign-in", tab: "email", busy: "", error: "", notice: "", otpSent: false, otpPhone: "", recovery: false, resetDone: false,
+  fields: { fullName: "", email: "", password: "", phone: "+91", otp: "", newPassword: "", confirmPassword: "" } };
 const ui = { query: "", type: "all", messages: [], autoSpeak: true, listening: false, plans: {}, pending: false, error: "", draft: "" };
 let recognition = null;
 let toastTimer = null;
@@ -396,7 +414,7 @@ function renderHome() {
           <label class="checkbox-field"><input name="minority" type="checkbox" ${form.minority ? "checked" : ""}> Minority community</label>
         </div>
         <button class="button button-saffron button-block" type="submit">${esc(t("check"))}</button>
-        <p class="form-note">Saved only on this device.</p>
+        <p class="form-note">${auth.user ? "Saved to your student account." : 'Saved only on this device. <a href="#/auth">Sign in</a> to keep it in your account.'}</p>
       </form>
     </div>
   </section>
@@ -644,6 +662,242 @@ function handleDocumentFile(input) {
   reader.readAsDataURL(file);
 }
 
+
+// ---------- Student accounts ----------
+function normalizeMobile(input) {
+  const compact = String(input).replace(/[\s()\-]/g, "");
+  if (/^\d{10}$/.test(compact)) return `+91${compact}`;
+  if (/^91\d{10}$/.test(compact)) return `+${compact}`;
+  if (/^\+[1-9]\d{7,14}$/.test(compact)) return compact;
+  return null;
+}
+function returnUrl() { return /^https?:$/.test(location.protocol) ? location.origin + location.pathname : HOSTED_URL; }
+function accountLabel() { return auth.user ? (auth.user.email || auth.user.phone || "Your student account") : ""; }
+function profileRow(userId, profile) {
+  return { id: userId, name: profile.name || "", age: profile.age, gender: profile.gender, state: profile.state, category: profile.category,
+    annual_income: profile.annualIncome, level: profile.level, marks_percent: profile.marksPercent, disability: Boolean(profile.disability), minority: Boolean(profile.minority),
+    updated_at: new Date().toISOString() };
+}
+function profileFromRow(row) {
+  return { name: row.name, age: row.age, gender: row.gender, state: row.state, category: row.category, annualIncome: row.annual_income,
+    level: row.level, marksPercent: row.marks_percent, disability: row.disability, minority: row.minority };
+}
+function reportSave(result) {
+  if (result && result.error) toast(`Saved on this device, but not yet in your account: ${result.error.message}`);
+}
+function pushProfile() {
+  if (backend && auth.user && state.profile) backend.from("profiles").upsert(profileRow(auth.user.id, state.profile)).then(reportSave);
+}
+function pushReminder(id, added) {
+  if (!backend || !auth.user) return;
+  const request = added
+    ? backend.from("saved_schemes").insert({ user_id: auth.user.id, scheme_id: id })
+    : backend.from("saved_schemes").delete().eq("user_id", auth.user.id).eq("scheme_id", id);
+  request.then(reportSave);
+}
+function pushDocument(schemeId, doc, added) {
+  if (!backend || !auth.user) return;
+  const request = added
+    ? backend.from("scheme_documents").insert({ user_id: auth.user.id, scheme_id: schemeId, document_name: doc })
+    : backend.from("scheme_documents").delete().eq("user_id", auth.user.id).eq("scheme_id", schemeId).eq("document_name", doc);
+  request.then(reportSave);
+}
+// Moves progress made on this device into the account, then loads the account's saved data.
+async function syncAccount(userId) {
+  const local = { profile: state.profile, saved: [...state.saved], docs: { ...state.docs } };
+  try {
+    const check = (result) => { if (result.error) throw result.error; return result.data; };
+    if (local.profile) check(await backend.from("profiles").upsert(profileRow(userId, local.profile)));
+    if (local.saved.length) check(await backend.from("saved_schemes").upsert(local.saved.map((scheme_id) => ({ user_id: userId, scheme_id })), { onConflict: "user_id,scheme_id", ignoreDuplicates: true }));
+    const documentRows = Object.entries(local.docs).flatMap(([scheme_id, documents]) => (Array.isArray(documents) ? documents : []).map((document_name) => ({ user_id: userId, scheme_id, document_name })));
+    if (documentRows.length) check(await backend.from("scheme_documents").upsert(documentRows, { onConflict: "user_id,scheme_id,document_name", ignoreDuplicates: true }));
+    const [profileResult, savedResult, documentsResult] = await Promise.all([
+      backend.from("profiles").select("*").eq("id", userId).maybeSingle(),
+      backend.from("saved_schemes").select("scheme_id").eq("user_id", userId),
+      backend.from("scheme_documents").select("scheme_id, document_name").eq("user_id", userId),
+    ]);
+    const row = check(profileResult), savedRows = check(savedResult), documentRowsLoaded = check(documentsResult);
+    if (!auth.user || auth.user.id !== userId) return;
+    const docs = {};
+    documentRowsLoaded.forEach((item) => { docs[item.scheme_id] = [...(docs[item.scheme_id] || []), item.document_name]; });
+    state = { lang: state.lang, profile: row ? profileFromRow(row) : null, saved: savedRows.map((item) => item.scheme_id), docs };
+    saveState();
+    render();
+  } catch (error) {
+    toast(`Account data could not be loaded: ${error && error.message ? error.message : "please try again."}`);
+  }
+}
+function googleIcon() {
+  return '<svg aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>';
+}
+function authMessages() {
+  return `${auth.notice ? `<p class="auth-notice" role="status">${esc(auth.notice)}</p>` : ""}${auth.error ? `<p class="auth-alert" role="alert">${esc(auth.error)}</p>` : ""}`;
+}
+function renderAuth() {
+  if (!backend) return '<section class="narrow page"><div class="empty-state"><h1>Sign-in could not load</h1><p>Check your internet connection and reload this page.</p></div></section>';
+  if (!auth.ready) return '<section class="narrow page"><p class="muted" role="status">Checking your account…</p></section>';
+  if (auth.user) {
+    return `<section class="container"><div class="auth-card center"><h1 class="page-title">You're signed in</h1><p class="auth-identity">${esc(accountLabel())}</p><p class="auth-sub">Your profile, reminders and document checklist are linked to this account.</p><a class="button" href="#/">Continue to my scholarships</a><button class="button button-outline" type="button" data-action="sign-out">Sign out</button></div></section>`;
+  }
+  const f = auth.fields, busy = auth.busy ? "disabled" : "";
+  const heading = auth.mode === "sign-up" ? "Create your account" : auth.mode === "forgot" ? "Reset your password" : "Welcome back";
+  const submitLabel = auth.busy === "email" ? "Please wait…" : auth.mode === "sign-up" ? "Create account" : auth.mode === "forgot" ? "Send reset link" : "Sign in with email";
+  const emailPanel = `<form class="auth-form" id="email-form">
+      ${auth.mode === "sign-up" ? `<label class="field">Full name<input data-auth-field="fullName" autocomplete="name" required maxlength="100" value="${esc(f.fullName)}"></label>` : ""}
+      <label class="field">Email address<input data-auth-field="email" type="email" autocomplete="email" required value="${esc(f.email)}"></label>
+      ${auth.mode !== "forgot" ? `<label class="field">Password<input data-auth-field="password" type="password" autocomplete="${auth.mode === "sign-up" ? "new-password" : "current-password"}" required minlength="6" value="${esc(f.password)}"></label>` : ""}
+      <button class="button button-saffron button-block" type="submit" ${busy}>${submitLabel}</button>
+    </form>
+    <div class="auth-links">
+      ${auth.mode === "sign-in" ? '<button class="text-button" type="button" data-action="auth-mode" data-mode="forgot">Forgot password?</button><button class="text-button" type="button" data-action="auth-mode" data-mode="sign-up">New student? Create account</button>' : ""}
+      ${auth.mode === "sign-up" ? '<button class="text-button" type="button" data-action="auth-mode" data-mode="sign-in">Already have an account? Sign in</button>' : ""}
+      ${auth.mode === "forgot" ? '<button class="text-button" type="button" data-action="auth-mode" data-mode="sign-in">Back to sign in</button>' : ""}
+    </div>`;
+  const mobilePanel = !auth.otpSent ? `<form class="auth-form" id="mobile-form">
+      <label class="field">Mobile number<input data-auth-field="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+91 98765 43210" value="${esc(f.phone)}"></label>
+      <p class="auth-hint">We'll text a one-time code. No password is needed.</p>
+      <button class="button button-saffron button-block" type="submit" ${busy}>${auth.busy === "phone" ? "Sending code…" : "Send SMS code"}</button>
+    </form>` : `<form class="auth-form" id="otp-form">
+      <label class="field">6-digit SMS code<input class="otp-input" data-auth-field="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required value="${esc(f.otp)}"></label>
+      <button class="button button-saffron button-block" type="submit" ${busy}>${auth.busy === "verify" ? "Verifying…" : "Verify and sign in"}</button>
+    </form>
+    <div class="auth-links"><button class="text-button" type="button" data-action="otp-change">Change number</button><button class="text-button" type="button" data-action="otp-resend" ${busy}>Resend code</button></div>`;
+  return `<section class="container auth-grid">
+    <div class="auth-intro">
+      <p class="eyebrow">Your scholarship workspace</p>
+      <h1>Save your progress. Return on any device.</h1>
+      <p class="lead">Create a private student account to keep your eligibility profile, deadline reminders and document checklist together.</p>
+      <ul><li>• Browse scholarships without an account</li><li>• Move your existing on-device progress into your account</li><li>• Only you can access your saved student information</li></ul>
+    </div>
+    <div class="auth-card" aria-label="Student sign in">
+      <h2>${heading}</h2>
+      <p class="auth-sub">Choose Google, your email, or your mobile number.</p>
+      <button class="google-button" type="button" data-action="google" ${busy}>${googleIcon()} Continue with Google</button>
+      <div class="auth-divider">or</div>
+      <div class="auth-tabs" role="tablist" aria-label="Sign-in method">
+        <button type="button" role="tab" data-action="auth-tab" data-tab="email" aria-selected="${auth.tab === "email"}">Email</button>
+        <button type="button" role="tab" data-action="auth-tab" data-tab="mobile" aria-selected="${auth.tab === "mobile"}">Mobile</button>
+      </div>
+      ${auth.tab === "email" ? emailPanel : mobilePanel}
+      ${authMessages()}
+    </div>
+  </section>`;
+}
+function renderResetPassword() {
+  if (auth.resetDone) return '<section class="container"><div class="auth-card center"><h1 class="page-title">Password updated</h1><p class="auth-sub">Your new password is saved.</p><a class="button" href="#/">Continue to my scholarships</a></div></section>';
+  if (!backend || !auth.recovery) return '<section class="container"><div class="auth-card center"><h1 class="page-title">This reset link is not valid</h1><p class="auth-sub">Reset links work once and expire. Ask for a new one from the sign-in page.</p><a class="button" href="#/auth">Request another reset link</a></div></section>';
+  const f = auth.fields;
+  return `<section class="container"><div class="auth-card center"><h1 class="page-title">Choose a new password</h1><form class="auth-form" id="reset-form" style="text-align:left">
+    <label class="field">New password<input data-auth-field="newPassword" type="password" autocomplete="new-password" required minlength="6" value="${esc(f.newPassword)}"></label>
+    <label class="field">Confirm new password<input data-auth-field="confirmPassword" type="password" autocomplete="new-password" required minlength="6" value="${esc(f.confirmPassword)}"></label>
+    <button class="button button-saffron button-block" type="submit" ${auth.busy ? "disabled" : ""}>${auth.busy === "reset" ? "Saving…" : "Save new password"}</button>
+  </form>${authMessages()}</div></section>`;
+}
+function setAuthMode(mode) { auth.mode = mode; auth.error = ""; auth.notice = ""; render(); }
+function failAuth(error, fallback) { auth.error = error && error.message ? error.message : fallback; }
+async function googleSignIn() {
+  auth.error = ""; auth.notice = "";
+  let framed = false;
+  try { framed = window.self !== window.top; } catch (_) { framed = true; }
+  if (!/^https?:$/.test(location.protocol)) { auth.error = `Google sign-in works on the hosted website: ${HOSTED_URL}#/auth. You can use email and password here.`; render(); return; }
+  if (framed) { auth.error = "Open this page in its own browser tab to sign in with Google."; render(); return; }
+  auth.busy = "google"; render();
+  const stateToken = [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const target = `/~oauth/initiate?${new URLSearchParams({ provider: "google", redirect_uri: returnUrl(), state: stateToken })}`;
+  try {
+    const probe = await fetch(target, { method: "HEAD", redirect: "manual" });
+    if (probe.status === 404) throw new Error("missing");
+    location.href = target;
+  } catch (_) {
+    auth.busy = "";
+    auth.error = `Google sign-in works on the hosted website: ${HOSTED_URL}#/auth. You can use email and password here.`;
+    render();
+  }
+}
+async function submitEmail() {
+  const f = auth.fields, email = f.email.trim();
+  auth.busy = "email"; auth.error = ""; auth.notice = ""; render();
+  try {
+    if (auth.mode === "forgot") {
+      const { error } = await backend.auth.resetPasswordForEmail(email, { redirectTo: returnUrl() });
+      if (error) throw error;
+      auth.notice = "Check your email for a secure password-reset link.";
+    } else if (auth.mode === "sign-up") {
+      const { data, error } = await backend.auth.signUp({ email, password: f.password, options: { data: { full_name: f.fullName.trim() }, emailRedirectTo: returnUrl() } });
+      if (error) throw error;
+      f.password = "";
+      if (!data.session) auth.notice = "Your account was created. Check your email and open the confirmation link to sign in.";
+      else location.hash = "#/";
+    } else {
+      const { error } = await backend.auth.signInWithPassword({ email, password: f.password });
+      if (error) throw error;
+      f.password = "";
+      location.hash = "#/";
+    }
+  } catch (error) { failAuth(error, "Email sign-in could not be completed."); }
+  finally { auth.busy = ""; render(); }
+}
+async function requestCode() {
+  const normalized = normalizeMobile(auth.fields.phone);
+  if (!normalized) { auth.notice = ""; auth.error = "Enter a valid 10-digit Indian mobile number or an international number with country code."; render(); return; }
+  auth.busy = "phone"; auth.error = ""; auth.notice = ""; render();
+  try {
+    const { error } = await backend.auth.signInWithOtp({ phone: normalized });
+    if (error) throw error;
+    auth.otpPhone = normalized; auth.otpSent = true; auth.fields.otp = "";
+    auth.notice = `We sent a 6-digit code to ${normalized}.`;
+  } catch (error) {
+    const message = error && error.message ? error.message : "";
+    auth.error = /unsupported phone provider|phone (signups|logins) are disabled/i.test(message)
+      ? "Mobile sign-in is not switched on yet. Please use Google or your email for now."
+      : message || "The SMS code could not be sent.";
+  } finally { auth.busy = ""; render(); }
+}
+async function verifyCode() {
+  auth.busy = "verify"; auth.error = ""; render();
+  try {
+    const { error } = await backend.auth.verifyOtp({ phone: auth.otpPhone, token: auth.fields.otp, type: "sms" });
+    if (error) throw error;
+    auth.otpSent = false; auth.notice = "";
+    location.hash = "#/";
+  } catch (error) { failAuth(error, "The SMS code could not be verified."); }
+  finally { auth.busy = ""; render(); }
+}
+async function submitNewPassword() {
+  const f = auth.fields;
+  if (f.newPassword !== f.confirmPassword) { auth.error = "The two passwords do not match."; render(); return; }
+  auth.busy = "reset"; auth.error = ""; render();
+  try {
+    const { error } = await backend.auth.updateUser({ password: f.newPassword });
+    if (error) throw error;
+    auth.recovery = false; auth.resetDone = true; f.newPassword = ""; f.confirmPassword = "";
+  } catch (error) { failAuth(error, "Your password could not be changed."); }
+  finally { auth.busy = ""; render(); }
+}
+async function signOutAccount() {
+  if (!backend) return;
+  const { error } = await backend.auth.signOut();
+  if (error) { toast(`Sign out failed: ${error.message}`); return; }
+  closeMenu();
+  if (currentPath() !== "/auth") location.hash = "#/auth";
+  toast("You are signed out.");
+}
+function initAccount() {
+  if (!backend) return;
+  const callbackError = !location.hash.startsWith("#/") && new URLSearchParams(location.hash.slice(1)).get("error_description");
+  if (callbackError) { auth.error = callbackError.replace(/\+/g, " "); history.replaceState(null, "", location.pathname + "#/auth"); }
+  backend.auth.onAuthStateChange((event, session) => {
+    const user = session ? session.user : null;
+    const previousId = auth.user ? auth.user.id : null;
+    const wasReady = auth.ready;
+    auth.user = user; auth.ready = true;
+    if (event === "PASSWORD_RECOVERY") { auth.recovery = true; auth.resetDone = false; location.hash = "#/reset-password"; }
+    if (user && user.id !== previousId) setTimeout(() => syncAccount(user.id), 0);
+    if (!user && previousId) { state = { lang: state.lang, profile: null, saved: [], docs: {} }; saveState(); }
+    if (!wasReady || (user ? user.id : null) !== previousId || event === "PASSWORD_RECOVERY") render();
+  });
+}
+
 function currentPath() { return location.hash.startsWith("#/") ? location.hash.slice(1) : "/"; }
 function setMeta(title, description) {
   document.title = title;
@@ -664,6 +918,8 @@ function render() {
   else if (path === "/search") { app.innerHTML = renderSearch(); setMeta("Search scholarships — SchemeBridge AI", "Search central and Karnataka scholarships with official 2026–27 dates and apply links."); }
   else if (path === "/assistant") { app.innerHTML = renderAssistant(); setMeta("Voice assistant — SchemeBridge AI", "Ask about scholarships in Kannada, Hindi or English and receive answers with official citations."); }
   else if (path === "/deadlines") { app.innerHTML = renderDeadlines(); setMeta("My deadlines — SchemeBridge AI", "Track scholarship deadlines and add reminders to your calendar."); }
+  else if (path === "/auth") { app.innerHTML = renderAuth(); setMeta("Sign in or create your student account — SchemeBridge AI", "Sign in with Google, email and password, or a mobile SMS code to save your scholarship profile and application progress."); }
+  else if (path === "/reset-password") { app.innerHTML = renderResetPassword(); setMeta("Choose a new password — SchemeBridge AI", "Set a new password for your SchemeBridge AI student account."); }
   else if (path === "/help") { app.innerHTML = renderHelp(); setMeta("Help center — SchemeBridge AI", "Scholarship application help and contact details for Raising Stars."); }
   else if (path.startsWith("/scheme/")) {
     const id = decodeURIComponent(path.slice(8));
@@ -674,6 +930,14 @@ function render() {
   document.documentElement.lang = state.lang;
   document.querySelectorAll("[data-lang]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.lang === state.lang)));
   document.querySelectorAll("[data-nav]").forEach((link) => link.classList.toggle("active", link.dataset.nav === path));
+  const accountLink = document.getElementById("account-link");
+  if (accountLink) accountLink.textContent = auth.user ? "My account" : "Sign in";
+  const drawerAccount = document.getElementById("drawer-account");
+  if (drawerAccount) drawerAccount.innerHTML = `<span>☺</span> ${auth.user ? "My account" : "Sign in"}`;
+  const drawerSignOut = document.getElementById("drawer-sign-out");
+  if (drawerSignOut) drawerSignOut.hidden = !auth.user;
+  const drawerIdentity = document.getElementById("drawer-identity");
+  if (drawerIdentity) { drawerIdentity.hidden = !auth.user; drawerIdentity.textContent = auth.user ? `Signed in as ${accountLabel()}` : ""; }
 }
 
 menuButton.addEventListener("click", openMenu);
@@ -691,7 +955,7 @@ document.addEventListener("click", (event) => {
   if (action === "reminder") {
     const id = button.dataset.id;
     state.saved = state.saved.includes(id) ? state.saved.filter((item) => item !== id) : [...state.saved, id];
-    saveState(); render(); toast(state.saved.includes(id) ? "Reminder added." : "Reminder removed.");
+    saveState(); pushReminder(id, state.saved.includes(id)); render(); toast(state.saved.includes(id) ? "Reminder added." : "Reminder removed.");
   }
   if (action === "filter") {
     ui.type = button.dataset.type;
@@ -704,6 +968,12 @@ document.addEventListener("click", (event) => {
   if (action === "mic" && !ui.pending) toggleMic();
   if (action === "plan") { const scheme = SCHEMES.find((item) => item.id === button.dataset.id); if (scheme) { ui.plans[scheme.id] = makePlan(scheme); document.getElementById("application-plan").innerHTML = planHtml(ui.plans[scheme.id]); toast("Your dated application plan is ready."); } }
   if (action === "calendar-one") { const scheme = SCHEMES.find((item) => item.id === button.dataset.id); if (scheme) downloadIcs([scheme]); }
+  if (action === "google" && !auth.busy) googleSignIn();
+  if (action === "auth-mode") setAuthMode(button.dataset.mode);
+  if (action === "auth-tab") { auth.tab = button.dataset.tab; setAuthMode("sign-in"); }
+  if (action === "otp-change") { auth.otpSent = false; auth.fields.otp = ""; auth.notice = ""; auth.error = ""; render(); }
+  if (action === "otp-resend" && !auth.busy) requestCode();
+  if (action === "sign-out") signOutAccount();
   if (action === "calendar-all") downloadIcs(SCHEMES.filter((scheme) => state.saved.includes(scheme.id)));
 });
 document.addEventListener("submit", (event) => {
@@ -714,9 +984,17 @@ document.addEventListener("submit", (event) => {
       name: String(data.get("name") || "").trim(), age: Number(data.get("age")), gender: String(data.get("gender")), state: String(data.get("state")), category: String(data.get("category")),
       annualIncome: Number(data.get("annualIncome")), level: String(data.get("level")), marksPercent: Number(data.get("marksPercent")), disability: data.get("disability") === "on", minority: data.get("minority") === "on",
     };
-    saveState(); render();
+    saveState(); pushProfile(); render();
     setTimeout(() => document.getElementById("matches")?.scrollIntoView({ behavior: "smooth" }), 50);
     toast("Your scholarship matches are ready.");
+  }
+  if (["email-form", "mobile-form", "otp-form", "reset-form"].includes(event.target.id)) {
+    event.preventDefault();
+    if (!backend || auth.busy) return;
+    if (event.target.id === "email-form") submitEmail();
+    if (event.target.id === "mobile-form") requestCode();
+    if (event.target.id === "otp-form") verifyCode();
+    if (event.target.id === "reset-form") submitNewPassword();
   }
   if (event.target.id === "assistant-form") {
     event.preventDefault();
@@ -724,16 +1002,17 @@ document.addEventListener("submit", (event) => {
     sendQuestion(input?.value || "");
   }
 });
-document.addEventListener("input", (event) => { if (event.target.id === "assistant-input") ui.draft = event.target.value; if (event.target.id === "scheme-search") { ui.query = event.target.value; updateSearch(); } });
+document.addEventListener("input", (event) => { if (event.target.dataset && event.target.dataset.authField) auth.fields[event.target.dataset.authField] = event.target.value; if (event.target.id === "assistant-input") ui.draft = event.target.value; if (event.target.id === "scheme-search") { ui.query = event.target.value; updateSearch(); } });
 document.addEventListener("change", (event) => {
   const input = event.target;
   if (input.matches("[data-doc][data-scheme]")) {
     const schemeId = input.dataset.scheme, doc = input.dataset.doc;
     const current = state.docs[schemeId] || [];
     state.docs[schemeId] = current.includes(doc) ? current.filter((item) => item !== doc) : [...current, doc];
-    saveState(); render();
+    saveState(); pushDocument(schemeId, doc, state.docs[schemeId].includes(doc)); render();
   }
   if (input.id === "doc-file") handleDocumentFile(input);
 });
 
+initAccount();
 render();

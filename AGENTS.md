@@ -36,4 +36,5 @@ use the editor.
 - Student profile, reminders and document checklist use browser storage for guests and account-scoped Lovable Cloud tables for signed-in students, synchronized in src/lib/store.tsx; why: preserve progress across devices without requiring sign-in.
 - Voice uses the browser's built-in speech recognition and synthesis (src/lib/voice.ts); why: free, supports en-IN, hi-IN, kn-IN.
 - Both assistant interfaces share validated scholarship-only answering through src/lib/ai-chat.ts and answerAssistant; why: full conversation context and official citations must remain consistent.
-- Host the plain HTML/CSS/JavaScript interface in public/coded and use only the same-origin /api/public/assistant handler with no client credentials; why: downloads cannot safely contain an AI key or call a cross-origin billing proxy.
+- Host the plain HTML/CSS/JavaScript interface in public/coded; its AI calls use only the same-origin /api/public/assistant handler and it never contains a private key; why: downloads cannot safely contain an AI key or call a cross-origin billing proxy.
+- public/coded signs students in against the same Lovable Cloud backend with the publishable key and mirrors the account sync in src/lib/store.tsx; why: one set of student accounts and saved progress across both interfaces.
